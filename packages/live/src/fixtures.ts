@@ -1,19 +1,21 @@
-// The plugins a run puts in the plugins folder: `fixtures/plugins` as it is,
-// and two binary files made here. Every name starts with `pengu-live` (or is
-// `@pengu-live`, `_pengu-live-hidden.js`), and none may be there already.
+// The plugins a run puts in the plugins folder: a set from `fixtures/`, one
+// per group, and for the default set two binary files made here. Every name
+// starts with `pengu-live` (or is `@pengu-live`, `_pengu-live-hidden.js`),
+// and none may be there already.
 
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
-const TREE = fileURLToPath(new URL('../fixtures/plugins', import.meta.url));
+const FIXTURES = fileURLToPath(new URL('../fixtures', import.meta.url));
 
 /** The range fixture's length; its byte `i` is `i % 256`. */
 export const RANGE_LENGTH = 1000;
 
-/** The files made here, by path inside the plugins folder. */
-function made(): [string, Buffer][] {
+/** The files made here for `set`, by path inside the plugins folder. */
+function made(set: string): [string, Buffer][] {
+  if (set !== 'default') return [];
   const ranges = Buffer.alloc(RANGE_LENGTH);
   for (let i = 0; i < ranges.length; i++) ranges[i] = i % 256;
   return [
@@ -22,28 +24,28 @@ function made(): [string, Buffer][] {
   ];
 }
 
-/** The top-level names a run puts in the plugins folder. */
-export function names(): string[] {
-  const made_ = made().map(([path]) => path.split(/[\\/]/)[0]);
-  return [...new Set([...readdirSync(TREE), ...made_])].sort();
+/** The top-level names `set` puts in the plugins folder. */
+export function names(set: string): string[] {
+  const madeNames = made(set).map(([path]) => path.split(/[\\/]/)[0]);
+  return [...new Set([...readdirSync(join(FIXTURES, set)), ...madeNames])].sort();
 }
 
 /**
- * Put the fixtures in `plugins`. Refuses, putting nothing, where any of their
- * names is taken. The names put, to remove after.
+ * Put the fixtures of `set` in `plugins`. Refuses, putting nothing, where
+ * any of their names is taken. The names put, to remove after.
  */
-export function place(plugins: string): string[] {
-  const taken = names().filter((name) => existsSync(join(plugins, name)));
+export function place(plugins: string, set: string): string[] {
+  const taken = names(set).filter((name) => existsSync(join(plugins, name)));
   if (taken.length) throw new Error(`the plugins folder already holds ${taken.join(', ')}`);
   mkdirSync(plugins, { recursive: true });
-  for (const name of readdirSync(TREE)) {
-    cpSync(join(TREE, name), join(plugins, name), { recursive: true, errorOnExist: true, force: false });
+  for (const name of readdirSync(join(FIXTURES, set))) {
+    cpSync(join(FIXTURES, set, name), join(plugins, name), { recursive: true, errorOnExist: true, force: false });
   }
-  for (const [path, data] of made()) {
+  for (const [path, data] of made(set)) {
     mkdirSync(join(plugins, path, '..'), { recursive: true });
     writeFileSync(join(plugins, path), data);
   }
-  return names();
+  return names(set);
 }
 
 /** Remove what `place` put. */

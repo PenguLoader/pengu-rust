@@ -25,7 +25,10 @@ const PORT = 8888;
 interface Group {
   about: string;
   config: Record<string, string>;
-  fixtures: boolean;
+  /** The fixture set put in the plugins folder, from `fixtures/`. */
+  fixtures: string | null;
+  /** Whether the datastore is given the key the datastore suite expects. */
+  seed: boolean;
   suites: string[];
 }
 
@@ -33,15 +36,25 @@ const GROUPS: Record<string, Group> = {
   default: {
     about: 'the options at their defaults, but DevTools, on for the window suite to open it',
     config: { use_devtools: 'true', disabled_plugins: disabledHash('pengu-live-disabled.js') },
-    fixtures: true,
-    // The datastore suite reloads the page, so it runs last.
-    suites: ['boot', 'globals', 'plugins', 'assets', 'window', 'datastore'],
+    fixtures: 'default',
+    seed: true,
+    // The loader suite waits out the plugins' timeout, so it runs late; the
+    // datastore suite reloads the page, so it runs last.
+    suites: ['boot', 'globals', 'plugins', 'rcp', 'listeners', 'assets', 'window', 'loader', 'datastore'],
   },
   'options-off': {
     about: 'no_logging on, use_transparency and use_decorations off',
     config: { no_logging: 'true', use_transparency: 'false', use_decorations: 'false' },
-    fixtures: false,
+    fixtures: null,
+    seed: false,
     suites: ['options-off'],
+  },
+  'slow-plugin': {
+    about: 'a plugin whose init never ends, which the client must not wait for',
+    config: {},
+    fixtures: 'slow-plugin',
+    seed: false,
+    suites: ['slow-plugin'],
   },
 };
 
@@ -155,8 +168,10 @@ async function main(): Promise<number> {
     const options = { debug_port: String(PORT), ...group.config };
     writeFileSync(config, Object.entries(options).map(([key, value]) => `${key} = ${value}\n`).join(''));
     if (group.fixtures) {
-      state.placed = place(pluginsPath(root));
+      state.placed = place(pluginsPath(root), group.fixtures);
       save(state);
+    }
+    if (group.seed) {
       // A key the datastore suite expects a plugin's init to see. The client
       // is closed, so the file is the only copy.
       state.seeded = true;

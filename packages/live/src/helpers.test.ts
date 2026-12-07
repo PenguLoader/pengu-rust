@@ -18,8 +18,8 @@ test('the fixtures are placed, and removed, by their names', () => {
   const plugins = folder();
   try {
     writeFileSync(join(plugins, 'mine.js'), '');
-    const placed = place(plugins);
-    assert.deepEqual(placed, names());
+    const placed = place(plugins, 'default');
+    assert.deepEqual(placed, names('default'));
     assert.ok(existsSync(join(plugins, '@pengu-live', 'author', 'index.js')));
     assert.equal(readFileSync(join(plugins, 'pengu-live-ranges', 'data.bin')).length, RANGE_LENGTH);
     const png = readFileSync(join(plugins, 'pengu-live-assets', 'image.png'));
@@ -35,7 +35,7 @@ test('nothing is placed where a fixture name is taken', () => {
   const plugins = folder();
   try {
     mkdirSync(join(plugins, 'pengu-live-folder'));
-    assert.throws(() => place(plugins), /already holds pengu-live-folder/);
+    assert.throws(() => place(plugins, 'default'), /already holds pengu-live-folder/);
     assert.deepEqual(readdirSync(plugins), ['pengu-live-folder']);
   } finally {
     rmSync(plugins, { recursive: true, force: true });

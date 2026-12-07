@@ -48,11 +48,9 @@ test('Effect.apply sets a backdrop, another replaces it, and Effect.clear takes 
   assert.equal((await settled()).backdrop, BACKDROP.none);
 });
 
-test('Effect.setTheme: the window ends dark after light, then dark', async () => {
-  // The preload sends dark for 'light' too (`else (theme === 'dark')` is a
-  // statement of its own), so only the last call can be told apart.
+test('Effect.setTheme makes the frame light, then dark again', async () => {
   await page.run(() => window.Effect.setTheme('light'));
-  await settled();
+  assert.equal((await settled()).dark, 0);
   await page.run(() => window.Effect.setTheme('dark'));
   assert.equal((await settled()).dark, 1);
 });

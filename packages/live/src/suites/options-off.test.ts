@@ -30,11 +30,17 @@ test('no decorations: DWM draws no frame, and the frame stays dark', () => {
   assert.equal(window.dark, 1);
 });
 
-test('the page is told, and its effects are ignored', async () => {
+test('the page is told, and an effect asked for is refused with a warning', async () => {
   assert.equal(await page.run(() => window.Pengu.useTransparency), false);
+  const console = await page.console();
+  const before = console.length;
   await page.run(() => window.Effect.apply('acrylic', { color: '#0004' }));
   await pause(300);
   assert.equal(inspectWindow().backdrop, 0);
+  const warned = console
+    .slice(before)
+    .some((message) => message.type === 'warning' && message.text.includes('transparency is disabled'));
+  assert.ok(warned, 'no warning in the console');
 });
 
 test("no_logging: the client's debug.log is not written", () => {

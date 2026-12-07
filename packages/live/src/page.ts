@@ -104,9 +104,32 @@ export class Page {
     return this.evaluate(`(${fn.toString()})(...${JSON.stringify(args)})`);
   }
 
+  /**
+   * The page's console: what it logged before this call, as the inspector
+   * kept it, and what it logs after, as each message comes. Each message's
+   * arguments are joined into its text, scrubbed.
+   */
+  async console(): Promise<ConsoleMessage[]> {
+    const messages: ConsoleMessage[] = [];
+    this.on('Runtime.consoleAPICalled', (params) => {
+      const text = (params.args ?? []).map((arg: any) => String(arg.value ?? arg.description ?? '')).join(' ');
+      messages.push({ type: params.type, text: scrub(text) });
+    });
+    await this.send('Runtime.enable');
+    // The inspector reports what it kept as the domain is enabled.
+    await pause(300);
+    return messages;
+  }
+
   close(): void {
     this.socket.close();
   }
+}
+
+export interface ConsoleMessage {
+  /** `log`, `info`, `warning`, `error` and the like. */
+  type: string;
+  text: string;
 }
 
 export const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

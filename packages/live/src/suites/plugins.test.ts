@@ -28,10 +28,9 @@ test('Pengu.plugins lists each layout, without the disabled or the hidden one', 
 
 test("each plugin's init ran with the preload's rcp, and its load after", async () => {
   const { folder, author, top } = await record();
-  // The loader names a plugin by the entry's text before its first '/', and
-  // the core's entries use '\': so no plugin is given meta here.
-  assert.deepEqual(folder, { init: true, meta: null, rcp: 'object', load: true });
-  assert.deepEqual(author, { init: true, meta: null, load: true });
+  assert.deepEqual(folder, { init: true, meta: { name: 'pengu-live-folder' }, rcp: 'object', load: true });
+  assert.deepEqual(author, { init: true, meta: { name: '@pengu-live/author' }, load: true });
+  // A top-level plugin has no folder of its own to name.
   assert.deepEqual(top, { init: true, meta: null, load: true });
 });
 
