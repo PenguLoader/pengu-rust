@@ -1,0 +1,17 @@
+{
+  "name": "@pengujs/live",
+  "private": true,
+  "version": "1.2.0",
+  "type": "module",
+  "description": "Checks of a running client with the core loaded, driven over its debug port.",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test dist/helpers.test.js",
+    "live": "node dist/run.js"
+  },
+  "devDependencies": {
+    "@pengujs/types": "workspace:*",
+    "@types/node": "^20",
+    "typescript": "^4.9.5"
+  }
+}

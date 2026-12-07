@@ -55,6 +55,13 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm --filter pengujs build
 
+      # The live checks need the client, so CI only builds them, which checks
+      # their types against @pengujs/types, and runs the runner's own tests.
+      - name: Live checks
+        run: |
+          pnpm --filter @pengujs/live build
+          pnpm --filter @pengujs/live test
+
       # What ships: its export table, its imports and its version resource.
       - name: Release build
         run: cargo build --release --package pengu-core
