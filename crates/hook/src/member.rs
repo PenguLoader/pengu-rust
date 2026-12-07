@@ -6,36 +6,6 @@ use std::sync::OnceLock;
 
 use crate::Error;
 
-/// What a hooked member returns when it has no original to call: zero, as a
-/// caller reads a member it was never given.
-pub trait Zero: Copy {
-    /// The zero value.
-    const ZERO: Self;
-}
-
-macro_rules! zero {
-    ($($ty:ty),*) => {
-        $(impl Zero for $ty { const ZERO: Self = 0; })*
-    };
-}
-zero!(i8, i16, i32, i64, isize, u8, u16, u32, u64, usize);
-
-impl Zero for () {
-    const ZERO: Self = ();
-}
-
-impl<T> Zero for *const T {
-    const ZERO: Self = std::ptr::null();
-}
-
-impl<T> Zero for *mut T {
-    const ZERO: Self = std::ptr::null_mut();
-}
-
-impl<T: Copy> Zero for Option<T> {
-    const ZERO: Self = None;
-}
-
 /// A hook on a member, `F` being the member's function pointer type.
 /// Declared through [`member_hook!`](crate::member_hook), which routes every
 /// call through the guard.
@@ -118,6 +88,11 @@ fn bits<F: Copy>(value: Option<F>) -> usize {
 /// member's original value, or returns zero where the member was empty. If
 /// the body panics, the panic is logged and the hook returns what the
 /// original returned when the body had called it, or else calls it now.
+///
+/// So the body leaves its arguments as it found them until it calls the
+/// original. In particular it never takes over an argument's reference,
+/// which the original may yet be given: to keep an object past that call it
+/// takes a reference of its own (`Ref::from_borrowed`).
 #[macro_export]
 macro_rules! member_hook {
     (

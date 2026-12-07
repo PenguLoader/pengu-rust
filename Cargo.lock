@@ -36,6 +36,10 @@ dependencies = [
 [[package]]
 name = "pengu-cef"
 version = "1.2.0"
+dependencies = [
+ "pengu-cef-sys",
+ "pengu-common",
+]
 
 [[package]]
 name = "pengu-cef-sys"

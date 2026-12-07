@@ -6,5 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+pengu-common.workspace = true
+pengu-cef-sys.workspace = true
+
 [lints]
 workspace = true

@@ -158,6 +158,11 @@ fn address<F: Copy>(function: F) -> *const c_void {
 /// returns what the original returned when the body had called it, or else
 /// calls it now: the client sees the call as if nothing hooked it, and a call
 /// with effects is never made twice.
+///
+/// So the body leaves its arguments as it found them until it calls the
+/// original. In particular it never takes over an argument's reference,
+/// which the original may yet be given: to keep an object past that call it
+/// takes a reference of its own (`Ref::from_borrowed`).
 #[macro_export]
 macro_rules! export_hook {
     (

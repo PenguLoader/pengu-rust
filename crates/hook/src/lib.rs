@@ -25,7 +25,9 @@ mod tests;
 
 pub use error::Error;
 pub use export::{Hook, Patched};
-pub use member::{MemberHook, Zero};
+pub use member::MemberHook;
+/// What a member hook returns when its member had no original.
+pub use pengu_common::Zero;
 
 /// What the macros expand to, kept out of the public API.
 #[doc(hidden)]
