@@ -1,38 +1,41 @@
-[package]
-name = "pengu-rust"
-version = "0.1.0"
-edition = "2021"
-build = "build/build.rs"
+[workspace]
+resolver = "3"
+members = [
+    "crates/common",
+    "crates/cef-sys",
+    "crates/cef",
+    "crates/hook",
+    "crates/core",
+]
 
-[lib]
-name = "core"
-crate-type = ["cdylib"]
+[workspace.package]
+version = "1.2.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+publish = false
+
+# A dependency is named here in the change that first uses it.
+[workspace.dependencies]
+libloading = "0.8"
+windows-sys = "0.101"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+mem_forget = "deny"
+float_cmp = "warn"
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+manual_is_multiple_of = "allow"
+chunks_exact_to_as_chunks = "allow"
+collapsible_if = "allow"
 
 [profile.release]
-panic = "abort"
-
-[build-dependencies]
-bindgen = "0.70"
-fs_extra = "1.1"
-
-[dependencies]
-libc = "0.2"
-msgbox = "0.7"
-
-[dependencies.winapi]
-version = "0.3"
-features = [
-    "basetsd",
-    "errhandlingapi",
-    "handleapi",
-    "libloaderapi",
-    "memoryapi",
-    "minwinbase",
-    "minwindef",
-    "processthreadsapi",
-    "synchapi",
-    "winbase",
-    "windef",
-    "winnt",
-    "winuser",
-]
+lto = "fat"
+codegen-units = 1
+# panic stays "unwind": every entry from C catches a panic and falls back,
+# and "abort" would turn each of those into a crash of the client.

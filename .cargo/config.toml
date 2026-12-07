@@ -1,0 +1,5 @@
+# The C runtime is linked statically, so core.dll asks the machine for no
+# redistributable: it is loaded into processes this project does not ship.
+# RUSTFLAGS in the environment replaces this table rather than adding to it.
+[target.'cfg(windows)']
+rustflags = ["-C", "target-feature=+crt-static"]

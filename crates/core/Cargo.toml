@@ -1,0 +1,16 @@
+[package]
+name = "pengu-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The artifact is core.dll: the name the activation value and every install
+# use.
+[lib]
+name = "core"
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true

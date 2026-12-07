@@ -1,0 +1,20 @@
+[package]
+name = "pengu-cef-sys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# CEF's doc comments are kept for reading the API in an editor, but their
+# examples are JavaScript and C++, which rustdoc would compile as Rust.
+[lib]
+doctest = false
+
+# The table of libcef's functions is resolved through it, from the libcef the
+# process already has loaded.
+[dependencies]
+libloading.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,17 @@
+[package]
+name = "pengu-common"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The debugger's output for every log line, and a debug build's console.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_Debug",
+] }
+
+[lints]
+workspace = true
