@@ -6,5 +6,27 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+pengu-common.workspace = true
+# The decoder reads the instructions a patch covers; the block encoder moves
+# them to the stub, relocating what is relative to where they ran.
+iced-x86 = { workspace = true, features = [
+    "std",
+    "decoder",
+    "block_encoder",
+    "instr_info",
+    "exhaustive_enums",
+] }
+
+# Memory for stubs within reach of their targets, and writing code.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
 [lints]
 workspace = true
