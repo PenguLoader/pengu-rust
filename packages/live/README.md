@@ -13,14 +13,16 @@ close it: the core reads the config only when the client starts.
 pnpm --filter @pengujs/live build
 pnpm --filter @pengujs/live live            # the default group
 pnpm --filter @pengujs/live live options-off
+pnpm --filter @pengujs/live live slow-plugin
 ```
 
 The runner:
 
 1. writes the group's config into `%LOCALAPPDATA%\.pengu\config`, with
    `debug_port = 8888`, keeping the config it found;
-2. puts the fixtures in the plugins folder, refusing to run where any of their
-   names is taken, and adds a `pengu-live-seed` key to the datastore;
+2. puts the group's fixtures, from `fixtures/<group>`, in the plugins folder,
+   refusing to run where any of their names is taken. For the default group,
+   it adds a `pengu-live-seed` key to the datastore;
 3. listens to the core's log, through the debugger's output;
 4. asks you to start League, and waits up to 30 minutes for the main page;
 5. runs each suite with `node:test`;
@@ -30,10 +32,11 @@ The runner:
 
 A run that did not finish is undone by the next one.
 
-| Group | Options | Suites |
+| Group | Options and fixtures | Suites |
 | --- | --- | --- |
-| `default` | the defaults, and `use_devtools = true` | `boot`, `globals`, `plugins`, `assets`, `window`, `datastore` |
+| `default` | the defaults, and `use_devtools = true` | `boot`, `globals`, `plugins`, `rcp`, `listeners`, `assets`, `window`, `loader`, `datastore` |
 | `options-off` | `no_logging = true`, `use_transparency = false`, `use_decorations = false` | `options-off` |
+| `slow-plugin` | the defaults, and a plugin whose init never ends | `slow-plugin` |
 
 `--shell` also runs the checks that open Explorer windows.
 
