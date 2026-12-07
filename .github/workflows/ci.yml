@@ -46,3 +46,18 @@ jobs:
 
       - name: Tests
         run: cargo test --workspace --no-fail-fast
+
+      # What ships: its export table, its imports and its version resource.
+      - name: Release build
+        run: cargo build --release --package pengu-core
+
+      - name: Check core.dll
+        run: ./scripts/check-core.ps1
+
+      # The installer and the zip run it under Windows PowerShell 5.1, which
+      # every Windows has; a developer may run it under PowerShell 7.
+      - name: Activation script
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/tests/activate.tests.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pwsh -NoProfile -File scripts/tests/activate.tests.ps1
