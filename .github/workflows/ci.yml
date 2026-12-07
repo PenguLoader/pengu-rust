@@ -47,6 +47,14 @@ jobs:
       - name: Tests
         run: cargo test --workspace --no-fail-fast
 
+      # The release build embeds the preload, so it is built first, with the
+      # pnpm the workspace names.
+      - name: Preload
+        run: |
+          npm install --global pnpm@9.15.9
+          pnpm install --frozen-lockfile
+          pnpm --filter pengujs build
+
       # What ships: its export table, its imports and its version resource.
       - name: Release build
         run: cargo build --release --package pengu-core

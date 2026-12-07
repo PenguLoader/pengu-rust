@@ -11,6 +11,7 @@
 mod object;
 mod refs;
 mod string;
+pub mod v8;
 
 pub use object::Object;
 pub use refs::{AsSelf, Ref, RefCounted};

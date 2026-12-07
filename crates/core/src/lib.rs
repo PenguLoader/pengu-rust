@@ -23,8 +23,14 @@ mod inject;
 mod launcher;
 #[cfg(windows)]
 mod module;
+#[cfg(windows)]
+mod os;
 mod paths;
+#[cfg(windows)]
+mod renderer;
 mod role;
+#[cfg(windows)]
+mod shell;
 #[cfg(all(test, windows))]
 mod testing;
 mod wide;

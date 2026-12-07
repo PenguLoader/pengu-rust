@@ -11,7 +11,7 @@ use pengu_common::{log_error, log_info};
 
 use crate::dialog::{self, MB_ICONWARNING, MB_OK, MB_TOPMOST};
 use crate::role::{self, Role};
-use crate::{browser, launcher, module};
+use crate::{browser, launcher, module, renderer};
 
 /// Find which process this is and set it up.
 pub(crate) fn attach() {
@@ -45,6 +45,7 @@ fn renderer() {
         return;
     }
     log_info!("core: in a renderer, pid={}", std::process::id());
+    renderer::install();
 }
 
 /// Why the core stays out of a client.

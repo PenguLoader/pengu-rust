@@ -1,4 +1,4 @@
-//! core.dll's export table and version resource.
+//! core.dll's export table and version resource, and where the preload is.
 //!
 //! The export table holds ordinal 6000 alone, with no name: rundll32 calls
 //! the bootstrap by it (`rundll32 "<core.dll>", #6000`), and nothing calls
@@ -15,6 +15,7 @@ use std::process::Command;
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
+    preload();
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
@@ -43,6 +44,34 @@ fn main() {
 
     // link.exe takes a compiled resource as an input of its own.
     println!("cargo::rustc-cdylib-link-arg={}", compiled.display());
+}
+
+/// Name the preload, as `packages/preload`'s build writes it, in
+/// `PENGU_PRELOAD`. A build without debug assertions embeds it, so it must
+/// be there; one with them reads it when it runs, so no build of the core
+/// needs Node.
+fn preload() {
+    let manifest =
+        PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"));
+    let root = manifest
+        .ancestors()
+        .nth(2)
+        .expect("the core is crates/core in the workspace");
+    let preload = root
+        .join("packages")
+        .join("preload")
+        .join("dist")
+        .join("preload.js");
+    println!("cargo::rustc-env=PENGU_PRELOAD={}", preload.display());
+    if env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_none() {
+        println!("cargo::rerun-if-changed={}", preload.display());
+        assert!(
+            preload.is_file(),
+            "{} is missing. A release build embeds the preload, so build it first: \
+             `pnpm install`, then `pnpm --filter pengujs build`.",
+            preload.display()
+        );
+    }
 }
 
 /// The resource script: a version block naming Pengu Loader, with

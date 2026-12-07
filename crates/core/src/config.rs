@@ -141,7 +141,6 @@ fn choose_root(
 
 /// The datastore's file, in the data root.
 #[cfg(windows)]
-#[expect(dead_code, reason = "read when the renderer's datastore lands")]
 pub(crate) fn datastore_path() -> PathBuf {
     data_root().join("datastore")
 }
