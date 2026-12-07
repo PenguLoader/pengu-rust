@@ -151,6 +151,28 @@ pub(crate) unsafe fn write_patch(
     Ok(())
 }
 
+/// Write `code` over `target`, whose protection is restored after.
+///
+/// # Safety
+///
+/// `target..target + code.len()` is code that no thread runs while it is
+/// written.
+pub(crate) unsafe fn write_code(target: *mut u8, code: &[u8]) -> Result<(), Error> {
+    let mut old = 0;
+    // SAFETY: the target's own code; its protection is restored below.
+    if unsafe { VirtualProtect(target.cast(), code.len(), PAGE_EXECUTE_READWRITE, &mut old) } == 0 {
+        return Err(os_error("VirtualProtect"));
+    }
+    // SAFETY: `code.len()` writable bytes from `target`, by the caller's
+    // contract and the protection just set.
+    unsafe { ptr::copy_nonoverlapping(code.as_ptr(), target, code.len()) };
+    let mut ignored = 0;
+    // SAFETY: as above.
+    unsafe { VirtualProtect(target.cast(), code.len(), old, &mut ignored) };
+    flush(target, code.len());
+    Ok(())
+}
+
 /// Store two bytes at a function's entry, as one write where it is aligned.
 ///
 /// # Safety

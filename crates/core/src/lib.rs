@@ -18,6 +18,8 @@ mod dialog;
 #[cfg(windows)]
 mod entry;
 #[cfg(windows)]
+mod image;
+#[cfg(windows)]
 mod inject;
 #[cfg(windows)]
 mod launcher;
@@ -34,3 +36,5 @@ mod shell;
 #[cfg(all(test, windows))]
 mod testing;
 mod wide;
+#[cfg(windows)]
+mod window;

@@ -13,12 +13,17 @@
 //!
 //! Every hook's body runs inside `pengu_common::guard`: a panic is logged,
 //! and the caller gets what the original returns.
+//!
+//! A function whose work is not wanted at all is made to return zero at
+//! once ([`return_zero`]), with no stub.
 
 mod error;
 mod export;
 mod member;
 #[cfg(windows)]
 mod memory;
+#[cfg(windows)]
+mod patch;
 mod relocate;
 #[cfg(all(test, windows))]
 mod tests;
@@ -26,6 +31,8 @@ mod tests;
 pub use error::Error;
 pub use export::{Hook, Patched};
 pub use member::MemberHook;
+#[cfg(windows)]
+pub use patch::return_zero;
 /// What a member hook returns when its member had no original.
 pub use pengu_common::Zero;
 

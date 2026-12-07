@@ -1,10 +1,16 @@
 //! The browser process: CEF's initialization and its command line, the
-//! request context and what it serves, and the main browser.
+//! request context and what it serves, and the main browser: its window,
+//! hotkeys, DevTools and the messages from its page.
 //!
 //! Three of libcef's exports are hooked at attach, while the client's own
 //! threads are still suspended.
 
 mod assets;
+mod background;
+mod client;
+mod devtools;
+mod hotkeys;
+mod setup;
 
 use std::ffi::{c_int, c_void};
 use std::path::PathBuf;
@@ -70,8 +76,8 @@ fn hook<F>(name: &str, target: Option<F>, install: unsafe fn(F) -> Result<Patche
 }
 
 pengu_hook::export_hook! {
-    /// `cef_initialize`: the cache paths, and a hook on the app's command
-    /// line.
+    /// `cef_initialize`: a transparent background, the cache paths, and a
+    /// hook on the app's command line.
     unsafe extern "C" fn cef_initialize(
         args: *const cef_main_args_t,
         settings: *const _cef_settings_t,
@@ -79,6 +85,7 @@ pengu_hook::export_hook! {
         windows_sandbox_info: *mut c_void,
     ) -> c_int
     |original| {
+        background::make_transparent();
         // SAFETY: the client's app, which CEF has not seen yet.
         if let Some(app) = unsafe { application.as_mut() } {
             if let Err(error) =
@@ -209,7 +216,7 @@ fn cache_dir() -> Option<PathBuf> {
 pengu_hook::export_hook! {
     /// `cef_browser_host_create_browser`: the main browser, the one that
     /// loads the client's bootstrap page, is marked `is_main` in the extra
-    /// information its renderer receives.
+    /// information its renderer receives, and its client is hooked.
     unsafe extern "C" fn cef_browser_host_create_browser(
         window_info: *const cef_window_info_t,
         client: *mut _cef_client_t,
@@ -234,6 +241,7 @@ pengu_hook::export_hook! {
                 // Not the URL: it carries the password of the client's own API.
                 log_info!("browser: the main browser is marked");
             }
+            client::hook(client);
         }
         original(window_info, client, url, settings, extra_info, request_context)
     }
