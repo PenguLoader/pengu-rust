@@ -55,13 +55,23 @@ pub(crate) fn allocate_near(near: usize) -> Result<*mut u8, Error> {
     let lowest = (info.lpMinimumApplicationAddress as usize).max(near.saturating_sub(REACH));
     let highest = (info.lpMaximumApplicationAddress as usize).min(near.saturating_add(REACH));
 
-    let mut candidates = [
-        free_below(near, lowest, granularity),
-        free_above(near, highest, granularity),
-    ];
-    candidates.sort_by_key(|candidate| candidate.map_or(usize::MAX, |at| at.abs_diff(near)));
-
-    for at in candidates.into_iter().flatten() {
+    // Another thread may take a page between the search that found it free
+    // and the allocation here. The search then goes on outward from that
+    // page, on its side, so callers racing for the same pages each get one.
+    let mut below = free_below(near, lowest, granularity);
+    let mut above = free_above(
+        align_down(near, granularity) + granularity,
+        highest,
+        granularity,
+    );
+    loop {
+        let nearest = [below, above]
+            .into_iter()
+            .flatten()
+            .min_by_key(|at| at.abs_diff(near));
+        let Some(at) = nearest else {
+            return Err(Error::NoNearMemory);
+        };
         // SAFETY: allocating at an address that was free a moment ago.
         // Another thread may have taken it since, which only fails the call.
         let page = unsafe {
@@ -75,8 +85,14 @@ pub(crate) fn allocate_near(near: usize) -> Result<*mut u8, Error> {
         if !page.is_null() {
             return Ok(page.cast());
         }
+        if below == Some(at) {
+            below = at
+                .checked_sub(granularity)
+                .and_then(|next| free_below(next, lowest, granularity));
+        } else {
+            above = free_above(at + granularity, highest, granularity);
+        }
     }
-    Err(Error::NoNearMemory)
 }
 
 /// Return a page from `allocate_near` that never ran.
@@ -195,10 +211,10 @@ fn flush(code: *const u8, len: usize) {
     unsafe { FlushInstructionCache(GetCurrentProcess(), code.cast(), len) };
 }
 
-/// The nearest granularity-aligned free page at or below `near`, not below
+/// The nearest granularity-aligned free page at or below `from`, not below
 /// `lowest`.
-fn free_below(near: usize, lowest: usize, granularity: usize) -> Option<usize> {
-    let mut at = align_down(near, granularity);
+fn free_below(from: usize, lowest: usize, granularity: usize) -> Option<usize> {
+    let mut at = align_down(from, granularity);
     while at >= lowest {
         let region = query(at)?;
         if region.State == MEM_FREE {
@@ -209,10 +225,10 @@ fn free_below(near: usize, lowest: usize, granularity: usize) -> Option<usize> {
     None
 }
 
-/// The nearest granularity-aligned free page above `near` whose page ends
-/// at or below `highest`.
-fn free_above(near: usize, highest: usize, granularity: usize) -> Option<usize> {
-    let mut at = align_down(near, granularity) + granularity;
+/// The nearest granularity-aligned free page at or above `from` whose page
+/// ends at or below `highest`.
+fn free_above(from: usize, highest: usize, granularity: usize) -> Option<usize> {
+    let mut at = from.next_multiple_of(granularity);
     while at + STUB_SIZE <= highest {
         let region = query(at)?;
         let end = region.BaseAddress as usize + region.RegionSize;
@@ -255,6 +271,9 @@ fn os_error(call: &'static str) -> Error {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Barrier;
+    use std::thread;
+
     use super::*;
 
     #[test]
@@ -282,6 +301,34 @@ mod tests {
             assert_eq!(read_code(page).unwrap().len(), READ_LEN);
             release(page);
         }
+    }
+
+    #[test]
+    fn callers_racing_for_the_same_pages_each_get_one() {
+        const CALLERS: usize = 16;
+        let near = callers_racing_for_the_same_pages_each_get_one as *const () as usize;
+        let start = Barrier::new(CALLERS);
+        // Released together, every caller finds the same free pages first.
+        let pages: Vec<_> = thread::scope(|scope| {
+            let callers: Vec<_> = (0..CALLERS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        allocate_near(near).map(|page| page as usize)
+                    })
+                })
+                .collect();
+            callers
+                .into_iter()
+                .map(|caller| caller.join().unwrap())
+                .collect()
+        });
+        let found: Vec<usize> = pages.iter().filter_map(|page| page.clone().ok()).collect();
+        for &page in &found {
+            release(page as *mut u8);
+        }
+        assert_eq!(found.len(), CALLERS, "{pages:?}");
+        assert!(found.iter().all(|page| page.abs_diff(near) < REACH));
     }
 
     #[test]
