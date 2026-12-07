@@ -24,7 +24,8 @@
     clippy::all,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    clippy::float_cmp
+    clippy::float_cmp,
+    clippy::undocumented_unsafe_blocks
 )]
 mod bindings;
 

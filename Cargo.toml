@@ -26,6 +26,9 @@ missing_debug_implementations = "warn"
 unreachable_pub = "warn"
 
 [workspace.lints.clippy]
+# The core runs inside a client it does not own: every unsafe block says why
+# it holds.
+undocumented_unsafe_blocks = "deny"
 mem_forget = "deny"
 float_cmp = "warn"
 cast_possible_truncation = "warn"
