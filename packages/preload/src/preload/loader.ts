@@ -1,4 +1,5 @@
 import { rcp, socket } from './rcp';
+import { initDataStore } from './api/DataStore';
 
 const plugins = window.Pengu.plugins
 
@@ -72,10 +73,14 @@ async function loadPlugin(entry: string) {
   }
 }
 
-// Load all plugins asynchronously
-const waitable = Promise.all(
-  plugins.map(loadPlugin)
-);
+// Load DataStore from disk before any plugin's `init` — plugin code can then
+// rely on sync `DataStore.get` / `has` returning persisted values. Adds a
+// one-shot file-read latency (~ms) to the load chain; acceptable trade-off
+// for a clean sync API.
+const waitable = (async () => {
+  await initDataStore();
+  await Promise.all(plugins.map(loadPlugin));
+})();
 
 // Listen for the first rcp, it's also the first listener
 rcp.preInit('rcp-fe-common-libs', async function () {

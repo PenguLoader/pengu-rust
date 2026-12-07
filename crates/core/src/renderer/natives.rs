@@ -1,10 +1,11 @@
 //! `window.__native`: the calls the preload makes in the core, `main`'s
-//! seven. Each runs on the main page's renderer thread, inside a call from
-//! V8.
+//! seven and `FlushDataStore`. Each runs on the main page's renderer thread,
+//! inside a call from V8.
 
 use std::ffi::c_int;
 use std::path::{Path, PathBuf};
 
+use pengu_cef::promise::{self, Data};
 use pengu_cef::v8::{self, Value};
 use pengu_cef::{CefStr, CefString, Ref, call, implement};
 use pengu_cef_sys::{
@@ -37,9 +38,10 @@ macro_rules! natives {
     };
 }
 
-const NATIVES: [Native; 7] = natives! {
+const NATIVES: [Native; 8] = natives! {
     "LoadDataStore" => load_datastore,
     "SaveDataStore" => save_datastore,
+    "FlushDataStore" => flush_datastore,
     "OpenDevTools" => open_devtools,
     "OpenPluginsFolder" => open_plugins_folder,
     "ReloadClient" => reload_client,
@@ -134,23 +136,34 @@ unsafe fn take(values: *const *mut _cef_v8value_t, count: usize) -> Vec<Value> {
     owned.into_iter().flatten().collect()
 }
 
+/// A promise of the datastore's JSON. Where no promise can be made, the
+/// JSON at once, which the preload's `await` takes as well.
 fn load_datastore(_: &[Value]) -> Option<Value> {
-    let json = datastore::load(&config::datastore_path());
-    v8::string(&CefString::new(&json))
+    let path = config::datastore_path();
+    promise::spawn("LoadDataStore", move || {
+        datastore::load(&path).map(Data::String)
+    })
+    .or_else(|| {
+        let json = datastore::load(&config::datastore_path()).unwrap_or_default();
+        v8::string(&CefString::new(&json))
+    })
 }
 
+/// Hand the JSON to the writer, and return at once.
 fn save_datastore(arguments: &[Value]) -> Option<Value> {
     let json = arguments.first().and_then(v8::as_string);
     if let Some(json) = json.filter(|json| !json.is_empty()) {
-        let path = config::datastore_path();
-        if let Err(error) = datastore::save(&path, &json) {
-            log_error!(
-                "natives: the datastore is not saved, file={}, error={error}",
-                path.display()
-            );
-        }
+        datastore::writer().save(json);
     }
     None
+}
+
+/// A promise settled when the writer has nothing left to write: resolved
+/// where the file holds the latest JSON, else rejected.
+fn flush_datastore(_: &[Value]) -> Option<Value> {
+    let (promise, pending) = promise::pending("FlushDataStore")?;
+    datastore::writer().flush(pending);
+    Some(promise)
 }
 
 fn open_devtools(_: &[Value]) -> Option<Value> {
@@ -328,13 +341,14 @@ mod tests {
     }
 
     #[test]
-    fn the_seven_natives_are_main_s() {
+    fn the_natives_are_main_s_seven_and_flush_datastore() {
         let names: Vec<&str> = NATIVES.iter().map(|native| native.name).collect();
         assert_eq!(
             names,
             [
                 "LoadDataStore",
                 "SaveDataStore",
+                "FlushDataStore",
                 "OpenDevTools",
                 "OpenPluginsFolder",
                 "ReloadClient",
@@ -342,6 +356,6 @@ mod tests {
                 "SetWindowTheme",
             ]
         );
-        assert_eq!(NATIVES[3].entry, "natives: OpenPluginsFolder");
+        assert_eq!(NATIVES[4].entry, "natives: OpenPluginsFolder");
     }
 }

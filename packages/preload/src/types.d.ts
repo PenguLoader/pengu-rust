@@ -41,9 +41,21 @@ interface Toast {
 
 interface DataStore {
   has: (key: string) => boolean
+  /** Sync read against the in-memory mirror; safe to call from plugin `init`. */
   get: <T>(key: string, fallback?: T) => T | undefined
+  /**
+   * Mutates the in-memory mirror immediately and schedules a debounced async
+   * commit (latest-wins coalescing on the native side). Returns `false` only
+   * on invalid args; `true` means "accepted and will persist soon."
+   */
   set: (key: string, value: any) => boolean
+  /** Same async-commit semantics as `set`. Returns `true` if the key existed. */
   remove: (key: string) => boolean
+  /**
+   * Force the pending debounced write immediately and resolve once it is
+   * durable on disk; rejects when it could not be written.
+   */
+  flush: () => Promise<void>
 }
 
 interface ApplyEffectFn {
