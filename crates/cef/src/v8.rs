@@ -6,12 +6,51 @@
 use std::ffi::c_int;
 use std::ptr;
 
-use pengu_cef_sys::{_cef_v8handler_t, _cef_v8value_t, cef_v8_propertyattribute_t};
+use pengu_cef_sys::{
+    _cef_v8context_t, _cef_v8handler_t, _cef_v8value_t, cef_v8_propertyattribute_t,
+};
 
 use crate::{CefString, Ref, call};
 
 /// A V8 value.
 pub type Value = Ref<_cef_v8value_t>;
+
+/// A V8 context: a page's global scope, in which its values live.
+pub type Context = Ref<_cef_v8context_t>;
+
+/// The context V8 is running on this thread, if any.
+pub fn current_context() -> Option<Context> {
+    let current = pengu_cef_sys::libcef()?
+        .cef_v8context_get_current_context
+        .as_ref()
+        .ok()?;
+    // SAFETY: libcef's function; the context comes back owned, or null.
+    unsafe { Ref::from_raw(current()) }
+}
+
+/// Run `body` with `context` entered, as V8 asks of a context kept past the
+/// call that gave it. Leaving the outermost entry runs the page's pending
+/// promise reactions. `None` where the context is gone, as a page's is once
+/// it navigates, or is not entered.
+pub fn within<T>(context: &Context, body: impl FnOnce() -> T) -> Option<T> {
+    /// Leaves the context, even when `body` unwinds.
+    struct Entered<'a>(&'a Context);
+
+    impl Drop for Entered<'_> {
+        fn drop(&mut self) {
+            // SAFETY: the context entered below, left once.
+            unsafe { call!((self.0).exit()) };
+        }
+    }
+
+    // SAFETY: a live context.
+    let entered = unsafe { call!(context.is_valid()) != 0 && call!(context.enter()) != 0 };
+    if !entered {
+        return None;
+    }
+    let _entered = Entered(context);
+    Some(body())
+}
 
 /// A string.
 pub fn string(value: &CefString) -> Option<Value> {
@@ -32,6 +71,53 @@ pub fn boolean(value: bool) -> Option<Value> {
         .ok()?;
     // SAFETY: libcef's function; the value comes back owned.
     unsafe { Ref::from_raw(create(c_int::from(value))) }
+}
+
+/// `undefined`.
+pub fn undefined() -> Option<Value> {
+    let create = pengu_cef_sys::libcef()?
+        .cef_v8value_create_undefined
+        .as_ref()
+        .ok()?;
+    // SAFETY: libcef's function; the value comes back owned.
+    unsafe { Ref::from_raw(create()) }
+}
+
+/// A number.
+pub fn number(value: f64) -> Option<Value> {
+    let create = pengu_cef_sys::libcef()?
+        .cef_v8value_create_double
+        .as_ref()
+        .ok()?;
+    // SAFETY: libcef's function; the value comes back owned.
+    unsafe { Ref::from_raw(create(value)) }
+}
+
+/// A pending promise, for the context entered.
+pub fn promise() -> Option<Value> {
+    let create = pengu_cef_sys::libcef()?
+        .cef_v8value_create_promise
+        .as_ref()
+        .ok()?;
+    // SAFETY: libcef's function; the promise comes back owned.
+    unsafe { Ref::from_raw(create()) }
+}
+
+/// Resolve `promise` with `value`, `undefined` for `None`. Whether it was,
+/// a promise being settled once. In its context, entered.
+pub fn resolve(promise: &Value, value: Option<Value>) -> bool {
+    let value = value.map_or(ptr::null_mut(), Ref::into_raw);
+    // SAFETY: a live promise, given a value whose reference it takes, or
+    // null, which CEF takes for `undefined`.
+    unsafe { call!(promise.resolve_promise(value)) != 0 }
+}
+
+/// Reject `promise` with an `Error` whose message is `message`. Whether it
+/// was. In its context, entered.
+pub fn reject(promise: &Value, message: &str) -> bool {
+    let message = CefString::new(message);
+    // SAFETY: a live promise, given a message it copies.
+    unsafe { call!(promise.reject_promise(message.as_raw())) != 0 }
 }
 
 /// An empty object.
@@ -103,7 +189,10 @@ mod tests {
     fn without_libcef_nothing_is_made() {
         assert!(string(&CefString::new("x")).is_none());
         assert!(boolean(true).is_none());
+        assert!(number(1.0).is_none());
         assert!(object().is_none());
         assert!(array(Vec::new()).is_none());
+        assert!(promise().is_none());
+        assert!(current_context().is_none());
     }
 }

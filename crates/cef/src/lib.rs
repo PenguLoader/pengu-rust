@@ -9,6 +9,7 @@
 //! [`implement!`].
 
 mod object;
+pub mod promise;
 mod refs;
 mod string;
 pub mod v8;
