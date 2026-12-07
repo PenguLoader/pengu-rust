@@ -14,6 +14,7 @@ mod setup;
 
 use std::ffi::{c_int, c_void};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use pengu_cef::{CefStr, CefString, Ref, UserFreeString, call, cef_str};
 use pengu_cef_sys::{
@@ -94,17 +95,48 @@ pengu_hook::export_hook! {
                 log_error!("browser: the command line is left as the client made it, error={error}");
             }
         }
-        if let (Some(cache), false) = (cache_dir(), settings.is_null()) {
-            let settings = settings.cast_mut();
-            // SAFETY: the settings cef_initialize was given, which CEF reads
-            // during the call and the client clears after it.
-            unsafe {
-                CefString::from_path(&cache).store(&raw mut (*settings).cache_path);
-                CefString::from_path(&cache).store(&raw mut (*settings).root_cache_path);
-            }
+        // SAFETY: the settings cef_initialize was given, or null, which CEF
+        // reads during the call and the client clears after it.
+        if let Some(settings) = unsafe { settings.cast_mut().as_mut() } {
+            use_cache(settings);
         }
         original(args, settings, application, windows_sandbox_info)
     }
+}
+
+/// Whether the core chose CEF's cache folder, the client having chosen
+/// none.
+static OWN_CACHE: AtomicBool = AtomicBool::new(false);
+
+/// Give CEF the core's cache folder where the client gives none.
+///
+/// Riot's client now sets its own, `<League>\Saved\webcache`, which is kept:
+/// replacing it would split the client's storage across two folders. A
+/// client that sets neither path gets the core's for both, as CEF 108 wants
+/// the cache inside the root.
+fn use_cache(settings: &mut _cef_settings_t) {
+    if !left_empty(&[&settings.cache_path, &settings.root_cache_path]) {
+        log_debug!("browser: the client's own cache folder is kept");
+        return;
+    }
+    let Some(cache) = cache_dir() else {
+        return;
+    };
+    // SAFETY: two of the settings' own strings, each freed as it is replaced.
+    unsafe {
+        CefString::from_path(&cache).store(&raw mut settings.cache_path);
+        CefString::from_path(&cache).store(&raw mut settings.root_cache_path);
+    }
+    OWN_CACHE.store(true, Ordering::Relaxed);
+    log_debug!(
+        "browser: the cache folder is the core's, folder={}",
+        cache.display()
+    );
+}
+
+/// Whether each of `paths` is empty.
+fn left_empty(paths: &[&cef_string_t]) -> bool {
+    paths.iter().all(|path| path.length == 0)
 }
 
 pengu_hook::member_hook! {
@@ -156,7 +188,20 @@ fn apply(line: &Ref<_cef_command_line_t>, options: &Options) {
 }
 
 /// Switches `optimized_client` appends.
-const OPTIMIZED: [&str; 10] = [
+///
+/// The first three keep the page running at full rate while the client is
+/// minimized or hidden: they cost background CPU rather than save it, and
+/// keep the client's timers and sockets alive in the background.
+///
+/// Three the C++ core added are left out, as they optimized nothing:
+/// - `no-sandbox`: the client passes it itself, and a security boundary
+///   does not belong behind a switch sold as a speedup.
+/// - `disable-gpu-watchdog`: the watchdog ends a hung GPU process so that
+///   Chromium recovers; without it the hang freezes the client for good.
+/// - `disable-renderer-accessibility`: the tree is only built when an
+///   assistive technology is present, so this saved nothing and only kept
+///   screen readers out.
+const OPTIMIZED: [&str; 7] = [
     "disable-background-timer-throttling",
     "disable-backgrounding-occluded-windows",
     "disable-renderer-backgrounding",
@@ -164,9 +209,6 @@ const OPTIMIZED: [&str; 10] = [
     "disable-component-update",
     "disable-domain-reliability",
     "disable-translate",
-    "disable-gpu-watchdog",
-    "disable-renderer-accessibility",
-    "no-sandbox",
 ];
 
 /// The switches `options` ask for, with their values, in the C++ core's
@@ -205,8 +247,9 @@ fn without_no_proxy_server(command_line: &[u16]) -> Option<Vec<u16>> {
     Some(rebuilt)
 }
 
-/// Riot's own cache folder, where the C++ core pointed CEF. Without
-/// `%LOCALAPPDATA%` the client keeps its own.
+/// The cache folder the C++ core gave CEF, where Riot's client kept its
+/// cache before it chose `<League>\Saved\webcache`. None without
+/// `%LOCALAPPDATA%`.
 fn cache_dir() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA")
         .filter(|dir| !dir.is_empty())
@@ -258,18 +301,25 @@ fn new_dictionary() -> *mut _cef_dictionary_value_t {
 }
 
 pengu_hook::export_hook! {
-    /// `cef_request_context_create_context`: its cache path, and
-    /// `https://plugins/` served in the context it makes.
+    /// `cef_request_context_create_context`: its cache path, where the core
+    /// chose the cache, and `https://plugins/` served in the context it
+    /// makes.
     unsafe extern "C" fn cef_request_context_create_context(
         settings: *const _cef_request_context_settings_t,
         handler: *mut _cef_request_context_handler_t,
     ) -> *mut cef_request_context_t
     |original| {
-        if let (Some(cache), false) = (cache_dir(), settings.is_null()) {
-            // SAFETY: the settings the context is created with, which CEF
-            // reads during the call and the client clears after it.
-            unsafe {
-                CefString::from_path(&cache).store(&raw mut (*settings.cast_mut()).cache_path);
+        // A context's cache must be inside the root: one of the core's under
+        // the client's root would be refused, and the context kept in memory.
+        // SAFETY: the settings the context is created with, or null, which
+        // CEF reads during the call and the client clears after it.
+        let settings_mut = unsafe { settings.cast_mut().as_mut() };
+        if let (Some(settings), Some(cache), true) =
+            (settings_mut, cache_dir(), OWN_CACHE.load(Ordering::Relaxed))
+        {
+            if left_empty(&[&settings.cache_path]) {
+                // SAFETY: the settings' own string, freed as it is replaced.
+                unsafe { CefString::from_path(&cache).store(&raw mut settings.cache_path) };
             }
         }
         let context = original(settings, handler);
@@ -287,6 +337,51 @@ mod tests {
 
     fn options() -> Options {
         config::Config::parse("", std::path::Path::new("")).options
+    }
+
+    /// A borrowed view of `text`, as a settings field holds one.
+    fn path(text: &[u16]) -> cef_string_t {
+        cef_string_t {
+            str_: text.as_ptr().cast_mut(),
+            length: text.len(),
+            dtor: None,
+        }
+    }
+
+    #[test]
+    fn the_core_s_cache_is_only_for_a_client_that_chose_none() {
+        let empty = path(&[]);
+        let units: Vec<u16> = r"E:\Riot Games\League of Legends\Saved\webcache"
+            .encode_utf16()
+            .collect();
+        let riot = path(&units);
+        assert!(left_empty(&[&empty, &empty]));
+        assert!(!left_empty(&[&riot, &riot]));
+        // Either path set means the client chose: CEF wants them together.
+        assert!(!left_empty(&[&empty, &riot]));
+        assert!(!left_empty(&[&riot, &empty]));
+    }
+
+    #[test]
+    fn no_option_asks_for_the_stale_switches() {
+        let everything = Options {
+            debug_port: 8888,
+            insecure_mode: true,
+            optimized_client: true,
+            super_potato: true,
+            ..options()
+        };
+        let names: Vec<&str> = switches(&everything)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        for stale in [
+            "no-sandbox",
+            "disable-gpu-watchdog",
+            "disable-renderer-accessibility",
+        ] {
+            assert!(!names.contains(&stale), "{stale}");
+        }
     }
 
     #[test]
