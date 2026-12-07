@@ -11,6 +11,9 @@ mod attach;
 #[cfg(windows)]
 mod bootstrap;
 #[cfg(windows)]
+mod browser;
+mod config;
+#[cfg(windows)]
 mod dialog;
 #[cfg(windows)]
 mod entry;

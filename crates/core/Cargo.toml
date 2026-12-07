@@ -15,6 +15,7 @@ crate-type = ["cdylib"]
 [dependencies]
 pengu-common.workspace = true
 pengu-cef-sys.workspace = true
+pengu-cef.workspace = true
 pengu-hook.workspace = true
 
 [target.'cfg(windows)'.dependencies]

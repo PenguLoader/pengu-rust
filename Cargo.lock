@@ -59,6 +59,7 @@ dependencies = [
 name = "pengu-core"
 version = "1.2.0"
 dependencies = [
+ "pengu-cef",
  "pengu-cef-sys",
  "pengu-common",
  "pengu-hook",

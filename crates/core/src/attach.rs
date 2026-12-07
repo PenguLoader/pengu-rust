@@ -11,7 +11,7 @@ use pengu_common::{log_error, log_info};
 
 use crate::dialog::{self, MB_ICONWARNING, MB_OK, MB_TOPMOST};
 use crate::role::{self, Role};
-use crate::{launcher, module};
+use crate::{browser, launcher, module};
 
 /// Find which process this is and set it up.
 pub(crate) fn attach() {
@@ -35,6 +35,7 @@ fn browser() {
     }
     pengu_common::log::open_console("League Client (browser process)");
     log_info!("core: in the browser, pid={}", std::process::id());
+    browser::install();
     launcher::install();
 }
 

@@ -19,6 +19,7 @@ publish = false
 [workspace.dependencies]
 pengu-common = { path = "crates/common" }
 pengu-cef-sys = { path = "crates/cef-sys" }
+pengu-cef = { path = "crates/cef" }
 pengu-hook = { path = "crates/hook" }
 
 # Pure Rust. Its enums are exhaustive here, so a variant a new release adds
