@@ -13,11 +13,6 @@ declare global {
   type Effect        = Pengu.Effect
   type ApplyEffectFn = Pengu.ApplyEffectFn
 
-  interface RcpAnnouceEvent extends CustomEvent {
-    errorHandler: () => any
-    registrationHandler: (registrar: (e: any) => Promise<any>) => Promise<any> | void
-  }
-
   interface Window {
     // League Loader's version global, which the updater still falls back to.
     __llver?: string
