@@ -86,7 +86,11 @@ pengu_hook::export_hook! {
         windows_sandbox_info: *mut c_void,
     ) -> c_int
     |original| {
-        background::make_transparent();
+        // One of transparency's three parts, with the window's setup and the
+        // backdrops: without them it would only show black.
+        if config::config().options.use_transparency {
+            background::make_transparent();
+        }
         // SAFETY: the client's app, which CEF has not seen yet.
         if let Some(app) = unsafe { application.as_mut() } {
             if let Err(error) =
@@ -244,6 +248,14 @@ fn switches(options: &Options) -> Vec<(&'static str, Option<String>)> {
     }
     if options.optimized_client {
         switches.extend(OPTIMIZED.iter().map(|name| (*name, None)));
+    }
+    if options.no_logging {
+        // Nothing more is written to the client's debug.log, which holds
+        // Chromium's diagnostics and, at the default severity, whatever the
+        // page logs to its console, plugins included. Riot's own logs are
+        // apart. On the command line rather than in CEF's settings, so the
+        // client's own setting stays as it is.
+        switches.push(("log-severity", Some("disable".to_owned())));
     }
     if options.super_potato {
         switches.push(("disable-smooth-scrolling", None));
@@ -438,6 +450,7 @@ mod tests {
             debug_port: 8888,
             insecure_mode: true,
             optimized_client: false,
+            no_logging: true,
             super_potato: true,
             ..options()
         };
@@ -446,6 +459,7 @@ mod tests {
             [
                 ("remote-debugging-port", Some("8888".to_owned())),
                 ("disable-web-security", None),
+                ("log-severity", Some("disable".to_owned())),
                 ("disable-smooth-scrolling", None),
                 ("wm-window-animations-disabled", None),
                 ("animation-duration-scale", Some("0".to_owned())),

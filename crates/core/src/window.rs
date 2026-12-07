@@ -112,9 +112,10 @@ impl Backdrop {
 
 /// Put the backdrop numbered `kind` behind `window`, in place of any other.
 /// `parameter` is the tint for the accents, as `0xAABBGGRR`, and the
-/// backdrop type for Mica on 11 22H2.
-pub(crate) fn apply_vibrancy(window: HWND, kind: u32, parameter: u32) {
-    clear_vibrancy(window);
+/// backdrop type for Mica on 11 22H2. `decorations` is whether the window
+/// has its shadow, which clearing a backdrop leaves as it was.
+pub(crate) fn apply_vibrancy(window: HWND, kind: u32, parameter: u32, decorations: bool) {
+    clear_vibrancy(window, decorations);
     let Some(backdrop) = Backdrop::from_number(kind) else {
         return;
     };
@@ -148,7 +149,9 @@ pub(crate) fn apply_vibrancy(window: HWND, kind: u32, parameter: u32) {
 }
 
 /// Take away the backdrop `apply_vibrancy` put behind `window`, if any.
-pub(crate) fn clear_vibrancy(window: HWND) {
+/// Mica's frame goes back to the shadow's where `decorations` is on, and to
+/// none where it is off, rather than hand back a shadow switched off.
+pub(crate) fn clear_vibrancy(window: HWND, decorations: bool) {
     let name = nul_terminated(BACKDROP_PROPERTY);
     // SAFETY: a window handle and a NUL-terminated name.
     let value = unsafe { RemovePropW(window, name.as_ptr()) } as usize;
@@ -164,7 +167,7 @@ pub(crate) fn clear_vibrancy(window: HWND) {
             set_accent(window, Accent::Disabled, 0);
         }
         Some(Backdrop::Mica) if build >= BUILD_11 => {
-            extend_frame(window, 1);
+            extend_frame(window, i32::from(decorations));
             let (attribute, value) = if build >= BUILD_11_BACKDROPS {
                 (DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE)
             } else {

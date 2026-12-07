@@ -210,6 +210,12 @@ fn answer(browser: *mut _cef_browser_t, message: *mut _cef_process_message_t) ->
             unsafe { call!(browser.reload_ignore_cache()) };
         }
     } else if name == "@set-window-vibrancy" || name == "@set-window-theme" {
+        let options = &config::config().options;
+        // A backdrop needs the page to show through: without transparency
+        // the message is answered and nothing is applied.
+        if name == "@set-window-vibrancy" && !options.use_transparency {
+            return true;
+        }
         // SAFETY: a live message; its arguments come back owned.
         let arguments = unsafe { Ref::from_raw(call!(message.get_argument_list())) };
         if let (Some(arguments), Some(main)) = (arguments, setup::main_window()) {
@@ -218,11 +224,11 @@ fn answer(browser: *mut _cef_browser_t, message: *mut _cef_process_message_t) ->
                 if name == "@set-window-theme" {
                     window::set_theme(main, call!(arguments.get_bool(0)) != 0);
                 } else if call!(arguments.get_type(0)) == VTYPE_NULL {
-                    window::clear_vibrancy(main);
+                    window::clear_vibrancy(main, options.use_decorations);
                 } else {
                     let kind = whole(call!(arguments.get_double(0)));
                     let parameter = whole(call!(arguments.get_double(1)));
-                    window::apply_vibrancy(main, kind, parameter);
+                    window::apply_vibrancy(main, kind, parameter, options.use_decorations);
                 }
             }
         }

@@ -228,6 +228,12 @@ fn pengu(config: &Config, plugins: &[PathBuf]) -> Option<Value> {
             V8_PROPERTY_ATTRIBUTE_READONLY,
         ),
         ("isMac", v8::boolean(false)?, V8_PROPERTY_ATTRIBUTE_READONLY),
+        // Whether the window has a transparent surface, which backdrops need.
+        (
+            "useTransparency",
+            v8::boolean(config.options.use_transparency)?,
+            V8_PROPERTY_ATTRIBUTE_READONLY,
+        ),
         (
             "plugins",
             v8::array(entries)?,

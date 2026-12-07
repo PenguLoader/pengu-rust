@@ -1,5 +1,6 @@
 //! The client's window, set up once the main browser exists: the page made
-//! to show the window behind it, a dark frame and a shadow, and silent mode.
+//! to show the window behind it (`use_transparency`), a dark frame, a shadow
+//! and rounded corners (`use_decorations`), and silent mode.
 //!
 //! CEF puts its browser's window in the client's, and Chromium's in that:
 //!
@@ -71,6 +72,25 @@ pub(super) fn set_up(browser: &Ref<_cef_browser_t>) {
         return;
     }
 
+    let options = &config::config().options;
+    if options.use_transparency {
+        show_through(browser_window, root);
+    }
+    // Not part of either switch: a dark frame also makes Windows 11's
+    // backdrops render dark.
+    window::set_theme(root, true);
+    if options.use_decorations {
+        window::enable_shadow(root);
+    }
+    if options.silent_mode {
+        silence(root);
+    }
+    log_info!("window: the client's window is set up");
+}
+
+/// Move Chromium's window out of CEF's, `browser_window`, to be a direct
+/// child of `root`, and hide CEF's: a transparent page then shows `root`.
+fn show_through(browser_window: HWND, root: HWND) {
     let class = nul_terminated("Chrome_WidgetWin_0");
     // SAFETY: a window handle and a NUL-terminated class name.
     let widget =
@@ -78,19 +98,13 @@ pub(super) fn set_up(browser: &Ref<_cef_browser_t>) {
     if widget.is_null() {
         // CEF's window stays, or the page would vanish with it.
         log_error!("window: the page is not transparent, Chromium's window is not found");
-    } else {
-        // SAFETY: windows of this process.
-        unsafe {
-            ShowWindow(browser_window, SW_HIDE);
-            SetParent(widget, root);
-        }
+        return;
     }
-    window::set_theme(root, true);
-    window::enable_shadow(root);
-    if config::config().options.silent_mode {
-        silence(root);
+    // SAFETY: windows of this process.
+    unsafe {
+        ShowWindow(browser_window, SW_HIDE);
+        SetParent(widget, root);
     }
-    log_info!("window: the client's window is set up");
 }
 
 /// Silent mode: the client's window shows without taking the focus, and is

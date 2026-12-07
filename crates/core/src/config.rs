@@ -32,7 +32,8 @@ pub(crate) struct Options {
     pub(crate) auto_update_check: bool,
     pub(crate) use_transparency: bool,
     pub(crate) use_decorations: bool,
-    pub(crate) use_logging: bool,
+    /// Off by default: Pengu leaves the client's own debug.log alone.
+    pub(crate) no_logging: bool,
     /// The port of CEF's remote debugging, off at 0. Undocumented.
     pub(crate) debug_port: i32,
 }
@@ -60,7 +61,7 @@ impl Config {
             auto_update_check: flag("auto_update_check", true),
             use_transparency: flag("use_transparency", true),
             use_decorations: flag("use_decorations", true),
-            use_logging: flag("use_logging", true),
+            no_logging: flag("no_logging", false),
             debug_port: values
                 .get("debug_port")
                 .map_or(0, |value| parse::as_int(value, 0)),
@@ -304,7 +305,7 @@ mod tests {
                 auto_update_check: true,
                 use_transparency: true,
                 use_decorations: true,
-                use_logging: true,
+                no_logging: false,
                 debug_port: 0,
             }
         );
@@ -333,8 +334,16 @@ mod tests {
         assert!(!config.options.super_potato);
         assert_eq!(config.plugins_dir, Path::new(r"D:\plugins"));
         assert_eq!(config.disabled_plugins, "1a2b,3c4d");
-        // v1.1.6's keys are not read (D12).
+        // v1.1.6's keys are not read.
         assert!(config.options.optimized_client);
+    }
+
+    #[test]
+    fn no_logging_is_read_and_use_logging_is_not() {
+        let config = |text: &str| Config::parse(text, Path::new(r"C:\data")).options;
+        assert!(config("no_logging = true").no_logging);
+        // The key's earlier name, which never shipped.
+        assert!(!config("use_logging = false").no_logging);
     }
 
     #[test]
