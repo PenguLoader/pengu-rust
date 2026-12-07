@@ -1,102 +1,29 @@
-// internal types
+// Re-exports from `@pengujs/types` (the public plugin-author types package).
+// `index.d.ts` already augments `Window`; the `import('@pengujs/types').*` aliases
+// below promote the named exports to ambient globals so internal call sites can
+// keep referencing `Action` / `Toast` / `DataStore` without per-file imports.
 
-interface Plugin {
-  init?: (context: any) => any
-  load?: () => any
-  default?: Function | any
+import type * as Pengu from '@pengujs/types'
+
+declare global {
+  type Action        = Pengu.Action
+  type CommandBar    = Pengu.CommandBar
+  type Toast         = Pengu.Toast
+  type DataStore     = Pengu.DataStore
+  type Effect        = Pengu.Effect
+  type ApplyEffectFn = Pengu.ApplyEffectFn
+
+  interface RcpAnnouceEvent extends CustomEvent {
+    errorHandler: () => any
+    registrationHandler: (registrar: (e: any) => Promise<any>) => Promise<any> | void
+  }
+
+  interface Window {
+    // League Loader's version global, which the updater still falls back to.
+    __llver?: string
+  }
 }
 
-interface RcpAnnouceEvent extends CustomEvent {
-  errorHandler: () => any
-  registrationHandler: (registrar: (e) => Promise<any>) => Promise<any> | void
-}
-
-// built-in types
-
-interface Action {
-  id?: string
-  name: string | (() => string)
-  legend?: string | (() => string)
-  tags?: string[]
-  icon?: string
-  group?: string | (() => string)
-  hidden?: boolean
-  perform?: (id?: string) => any
-}
-
-interface CommandBar {
-  addAction: (action: Action) => void
-  show: () => void
-  update: () => void
-}
-
-interface Toast {
-  success: (message: string) => void
-  error: (message: string) => void
-  promise: <T>(
-    promise: Promise<T>,
-    msg: { loading: string, success: string, error: string }
-  ) => Promise<T>
-}
-
-interface DataStore {
-  has: (key: string) => boolean
-  /** Sync read against the in-memory mirror; safe to call from plugin `init`. */
-  get: <T>(key: string, fallback?: T) => T | undefined
-  /**
-   * Mutates the in-memory mirror immediately and schedules a debounced async
-   * commit (latest-wins coalescing on the native side). Returns `false` only
-   * on invalid args; `true` means "accepted and will persist soon."
-   */
-  set: (key: string, value: any) => boolean
-  /** Same async-commit semantics as `set`. Returns `true` if the key existed. */
-  remove: (key: string) => boolean
-  /**
-   * Force the pending debounced write immediately and resolve once it is
-   * durable on disk; rejects when it could not be written.
-   */
-  flush: () => Promise<void>
-}
-
-interface ApplyEffectFn {
-  (type: 'transparent' | 'blurbehind' | 'acrylic' | 'unified', options?: { color: string }): void
-  (type: 'mica', options?: { material?: 'auto' | 'mica' | 'acrylic' | 'tabbed' }): void
-  (type: 'vibrancy', options: { material: string, alwaysOn?: boolean }): void
-}
-
-interface Effect {
-  apply: ApplyEffectFn
-  clear: () => void
-  setTheme: (theme: 'light' | 'dark') => void
-}
-
-// globals
-
-declare interface Window {
-
-  DataStore: DataStore;
-  CommandBar: CommandBar;
-  Toast: Toast;
-  Effect: Effect;
-
-  Pengu: {
-    version: string
-    superPotato: boolean
-    plugins: string[]
-    isMac: boolean
-  };
-
-  os: {
-    name: 'win' | 'mac'
-    version: string
-    build: string
-  };
-
-  openDevTools: () => void;
-  openPluginsFolder: (subdir?: string) => void;
-  reloadClient: () => void;
-  restartClient: () => void;
-  getScriptPath: () => string | undefined;
-
-  __llver: string;
-}
+// `PluginModule` (the loader's import type) lives in `@pengujs/types` —
+// import it explicitly where needed instead of polluting the global namespace
+// next to the deprecated DOM `Plugin` interface.

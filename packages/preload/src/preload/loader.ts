@@ -1,5 +1,6 @@
 import { rcp, socket } from './rcp';
 import { initDataStore } from './api/DataStore';
+import type { PluginModule } from '@pengujs/types';
 
 const plugins = window.Pengu.plugins
 
@@ -43,7 +44,7 @@ async function loadPlugin(entry: string) {
   try {
     // Acquire plugin
     const url = `https://plugins/${entry}`;
-    const plugin: Plugin = await import(url);
+    const plugin: PluginModule = await import(url);
 
     // Init immediately
     if (typeof plugin.init === 'function') {
