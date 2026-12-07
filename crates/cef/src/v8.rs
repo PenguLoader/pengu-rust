@@ -7,10 +7,11 @@ use std::ffi::c_int;
 use std::ptr;
 
 use pengu_cef_sys::{
-    _cef_v8context_t, _cef_v8handler_t, _cef_v8value_t, cef_v8_propertyattribute_t,
+    _cef_v8context_t, _cef_v8exception_t, _cef_v8handler_t, _cef_v8value_t,
+    cef_v8_propertyattribute_t,
 };
 
-use crate::{CefString, Ref, call};
+use crate::{CefString, Ref, UserFreeString, call};
 
 /// A V8 value.
 pub type Value = Ref<_cef_v8value_t>;
@@ -71,6 +72,50 @@ pub fn boolean(value: bool) -> Option<Value> {
         .ok()?;
     // SAFETY: libcef's function; the value comes back owned.
     unsafe { Ref::from_raw(create(c_int::from(value))) }
+}
+
+/// What a script threw.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Thrown {
+    pub message: String,
+    pub line: c_int,
+}
+
+/// Run `code` in `context` now, before this call returns, and give back what
+/// it evaluates to or what it threw. `url` names the script, as DevTools
+/// lists it. On the context's thread.
+pub fn eval(
+    context: &Context,
+    code: &CefString,
+    url: Option<&CefString>,
+    line: c_int,
+) -> Result<Option<Value>, Thrown> {
+    let mut value = ptr::null_mut();
+    let mut exception: *mut _cef_v8exception_t = ptr::null_mut();
+    let url = url.map_or(ptr::null(), |url| ptr::from_ref(url.as_raw()));
+    // SAFETY: a live context, given strings it copies and two places it
+    // stores an owned reference in, or leaves null.
+    let ran = unsafe {
+        call!(context.eval(code.as_raw(), url, line, &raw mut value, &raw mut exception))
+    } != 0;
+    // SAFETY: what eval stored, each owned or null.
+    let (value, exception) = unsafe { (Ref::from_raw(value), Ref::from_raw(exception)) };
+    match exception {
+        None if ran => Ok(value),
+        None => Err(Thrown {
+            message: "the context did not run it".to_owned(),
+            line,
+        }),
+        // SAFETY: a live exception; its message comes back owned.
+        Some(exception) => Err(unsafe {
+            Thrown {
+                message: UserFreeString::from_raw(call!(exception.get_message()))
+                    .as_str()
+                    .to_string_lossy(),
+                line: call!(exception.get_line_number()),
+            }
+        }),
+    }
 }
 
 /// `undefined`.

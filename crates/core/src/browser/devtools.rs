@@ -22,6 +22,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use super::hotkeys::{self, Key, Zoom};
 use super::setup;
+use crate::userinfo::without_userinfo;
 use crate::{config, window};
 
 /// The DevTools windows open, by the identifier of the browser each one
@@ -95,21 +96,6 @@ fn inspected_url(browser: &Ref<_cef_browser_t>) -> String {
         "about:blank".to_owned()
     } else {
         url
-    }
-}
-
-/// `url` without the user and password before its host. The main page's
-/// carries the password of the client's own API, which a window's title
-/// would show to anyone who sees the screen.
-fn without_userinfo(url: &str) -> String {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return url.to_owned();
-    };
-    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let (authority, path) = rest.split_at(end);
-    match authority.rsplit_once('@') {
-        Some((_, host)) => format!("{scheme}://{host}{path}"),
-        None => url.to_owned(),
     }
 }
 
@@ -244,27 +230,5 @@ implement! {
             }
             1
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_title_shows_no_password() {
-        assert_eq!(
-            without_userinfo("https://riot:s3cret@127.0.0.1:51234/index.html"),
-            "https://127.0.0.1:51234/index.html"
-        );
-        assert_eq!(
-            without_userinfo("https://user@host/?q=@a#b@c"),
-            "https://host/?q=@a#b@c"
-        );
-        assert_eq!(
-            without_userinfo("https://plugins/a@b.js"),
-            "https://plugins/a@b.js"
-        );
-        assert_eq!(without_userinfo("about:blank"), "about:blank");
     }
 }

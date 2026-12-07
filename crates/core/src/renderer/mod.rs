@@ -133,7 +133,7 @@ pengu_hook::member_hook! {
     )
     |original| {
         if IS_MAIN.load(Ordering::Relaxed) && is_main_page(frame) {
-            set_up(frame, context);
+            set_up(context);
         }
         original(this, browser, frame, context);
     }
@@ -153,14 +153,16 @@ fn is_main_page(frame: *mut _cef_frame_t) -> bool {
 }
 
 /// Give the main page the core's globals, then run the preload in it.
-fn set_up(frame: *mut _cef_frame_t, context: *mut _cef_v8context_t) {
+fn set_up(context: *mut _cef_v8context_t) {
     pengu_common::log::open_console("League Client (main renderer process)");
-    // SAFETY: the context being created, or null; its global comes back
-    // owned.
-    let window = (!context.is_null())
-        .then(|| unsafe { Ref::from_raw(call!(context.get_global())) })
-        .flatten();
-    let Some(window) = window else {
+    // SAFETY: the context being created, which the original is given next,
+    // or null; this takes a reference of its own.
+    let Some(context) = (unsafe { Ref::from_borrowed(context) }) else {
+        log_error!("renderer: plugins are not loaded, the main page has no context");
+        return;
+    };
+    // SAFETY: a live context; its global comes back owned.
+    let Some(window) = (unsafe { Ref::from_raw(call!(context.get_global())) }) else {
         log_error!("renderer: plugins are not loaded, the main page has no window");
         return;
     };
@@ -172,7 +174,7 @@ fn set_up(frame: *mut _cef_frame_t, context: *mut _cef_v8context_t) {
     expose(&window, "os", os_object());
     expose(&window, "__native", natives::object());
     expose(&window, "Pengu", pengu(config, &plugins));
-    if preload::run(frame) {
+    if preload::run(&context) {
         log_info!(
             "renderer: the main page is set up, plugins={}",
             plugins.len()

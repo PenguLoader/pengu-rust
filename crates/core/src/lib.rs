@@ -35,6 +35,7 @@ mod role;
 mod shell;
 #[cfg(all(test, windows))]
 mod testing;
+mod userinfo;
 mod wide;
 #[cfg(windows)]
 mod window;
