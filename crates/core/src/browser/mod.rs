@@ -99,8 +99,26 @@ pengu_hook::export_hook! {
         // reads during the call and the client clears after it.
         if let Some(settings) = unsafe { settings.cast_mut().as_mut() } {
             use_cache(settings);
+            keep_devtools_preferences(settings, &config::config().options);
         }
         original(args, settings, application, windows_sandbox_info)
+    }
+}
+
+/// Keep DevTools' settings across restarts, where DevTools is on.
+///
+/// DevTools keeps two kinds of state. Its console history lives in its own
+/// page's storage, which the cache folder keeps. Its settings panel (theme,
+/// docking, layout) goes to the profile's preferences, which stay in memory
+/// unless this is on, whichever folder holds the cache.
+///
+/// Set here rather than on a request context: CEF ignores a context's flag
+/// where the context shares the global cache folder. And only with
+/// `use_devtools`, as it writes the whole profile's preferences into the
+/// cache folder.
+fn keep_devtools_preferences(settings: &mut _cef_settings_t, options: &Options) {
+    if options.use_devtools {
+        settings.persist_user_preferences = 1;
     }
 }
 
@@ -360,6 +378,28 @@ mod tests {
         // Either path set means the client chose: CEF wants them together.
         assert!(!left_empty(&[&empty, &riot]));
         assert!(!left_empty(&[&riot, &empty]));
+    }
+
+    #[test]
+    fn devtools_preferences_persist_only_where_devtools_is_on() {
+        let mut settings = _cef_settings_t::default();
+        let off = Options {
+            use_devtools: false,
+            ..options()
+        };
+        keep_devtools_preferences(&mut settings, &off);
+        assert_eq!(settings.persist_user_preferences, 0);
+        keep_devtools_preferences(
+            &mut settings,
+            &Options {
+                use_devtools: true,
+                ..off
+            },
+        );
+        assert_eq!(settings.persist_user_preferences, 1);
+        // A client that persists them itself keeps doing so.
+        keep_devtools_preferences(&mut settings, &off);
+        assert_eq!(settings.persist_user_preferences, 1);
     }
 
     #[test]
