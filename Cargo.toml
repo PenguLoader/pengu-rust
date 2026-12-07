@@ -18,6 +18,8 @@ publish = false
 # A dependency is named here in the change that first uses it.
 [workspace.dependencies]
 pengu-common = { path = "crates/common" }
+pengu-cef-sys = { path = "crates/cef-sys" }
+pengu-hook = { path = "crates/hook" }
 
 # Pure Rust. Its enums are exhaustive here, so a variant a new release adds
 # breaks the build where the engine matches on it.

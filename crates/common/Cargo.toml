@@ -9,6 +9,9 @@ publish.workspace = true
 # The debugger's output for every log line, and a debug build's console.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_Console",
     "Win32_System_Diagnostics_Debug",
 ] }

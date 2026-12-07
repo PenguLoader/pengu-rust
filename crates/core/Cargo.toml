@@ -12,5 +12,35 @@ publish.workspace = true
 name = "core"
 crate-type = ["cdylib"]
 
+[dependencies]
+pengu-common.workspace = true
+pengu-cef-sys.workspace = true
+pengu-hook.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    # NtClose and NtQueryInformationProcess, to detach the bootstrap's debugger.
+    "Wdk_Foundation",
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    # SECURITY_ATTRIBUTES, in CreateProcessW's signature.
+    "Win32_Security",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Environment",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# build.rs finds the Windows SDK's rc.exe through the registry.
+[target.'cfg(windows)'.build-dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_Registry",
+] }
+
 [lints]
 workspace = true

@@ -54,6 +54,12 @@ dependencies = [
 [[package]]
 name = "pengu-core"
 version = "1.2.0"
+dependencies = [
+ "pengu-cef-sys",
+ "pengu-common",
+ "pengu-hook",
+ "windows-sys",
+]
 
 [[package]]
 name = "pengu-hook"
