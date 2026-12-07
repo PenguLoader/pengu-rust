@@ -13,12 +13,12 @@ use std::ptr::NonNull;
 use pengu_cef_sys::cef_base_ref_counted_t;
 
 /// A CEF structure that is reference counted: its first field is `base`,
-/// a `cef_base_ref_counted_t`.
+/// a `cef_base_ref_counted_t` or a structure that starts with one.
 ///
 /// # Safety
 ///
-/// The implementor is `#[repr(C)]` with `base: cef_base_ref_counted_t` as
-/// its first field.
+/// The implementor is `#[repr(C)]` and starts with a
+/// `cef_base_ref_counted_t`, through its first field `base`.
 pub unsafe trait RefCounted {}
 
 /// Every reference-counted structure the bindings declare. Each is checked
@@ -162,6 +162,15 @@ ref_counted! {
     _cef_xml_reader_t,
     _cef_zip_reader_t,
 }
+
+// The one structure whose `base` is another reference-counted structure, a
+// preference manager, which holds the count first in turn.
+// SAFETY: the count is at offset 0, as the assertions hold.
+unsafe impl RefCounted for pengu_cef_sys::_cef_request_context_t {}
+const _: () = assert!(core::mem::offset_of!(pengu_cef_sys::_cef_request_context_t, base) == 0);
+const _: () = assert!(core::mem::offset_of!(pengu_cef_sys::_cef_preference_manager_t, base) == 0);
+const _: for<'a> fn(&'a pengu_cef_sys::_cef_request_context_t) -> &'a cef_base_ref_counted_t =
+    |object| &object.base.base;
 
 /// One reference to a CEF object, released on drop. Not `Send`: CEF's
 /// objects may be bound to the thread they came from, as V8's are.

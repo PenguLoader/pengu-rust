@@ -23,6 +23,7 @@ mod inject;
 mod launcher;
 #[cfg(windows)]
 mod module;
+mod paths;
 mod role;
 #[cfg(all(test, windows))]
 mod testing;

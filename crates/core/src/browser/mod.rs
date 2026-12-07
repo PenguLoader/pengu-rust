@@ -1,8 +1,10 @@
 //! The browser process: CEF's initialization and its command line, the
-//! request context, and the main browser.
+//! request context and what it serves, and the main browser.
 //!
 //! Three of libcef's exports are hooked at attach, while the client's own
 //! threads are still suspended.
+
+mod assets;
 
 use std::ffi::{c_int, c_void};
 use std::path::PathBuf;
@@ -248,7 +250,8 @@ fn new_dictionary() -> *mut _cef_dictionary_value_t {
 }
 
 pengu_hook::export_hook! {
-    /// `cef_request_context_create_context`: its cache path.
+    /// `cef_request_context_create_context`: its cache path, and
+    /// `https://plugins/` served in the context it makes.
     unsafe extern "C" fn cef_request_context_create_context(
         settings: *const _cef_request_context_settings_t,
         handler: *mut _cef_request_context_handler_t,
@@ -261,7 +264,12 @@ pengu_hook::export_hook! {
                 CefString::from_path(&cache).store(&raw mut (*settings.cast_mut()).cache_path);
             }
         }
-        original(settings, handler)
+        let context = original(settings, handler);
+        // SAFETY: the context made for the client, whose reference it keeps.
+        if let Some(context) = unsafe { Ref::from_borrowed(context) } {
+            assets::register(&context);
+        }
+        context
     }
 }
 
